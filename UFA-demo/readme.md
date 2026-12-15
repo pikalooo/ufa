@@ -37,3 +37,29 @@ python evasion_attack.py --dataset pokec_n --device 0 --models 'GCN' 'GraphSAGE'
 python evasion_attack.py --dataset dblp --device 0 --models 'GCN' 'GraphSAGE' 'APPNP' 'SGC'
 ```
 
+## Optional gradient edge defense
+
+The multi-class, multi-sensitive-group UFA demo includes utility-preserving
+gradient edge pruning for poisoning and evasion attacks. Enable it with
+`--saliency_defense` (disabled by default).
+
+```bash
+cd UFA-demo
+
+# Poisoning defense: train a proxy on the attacked graph and retrain victims.
+python main.py --dataset pokec_n_new --models GCN --n_times 5 --poison True --evasion False --saliency_defense
+
+# Evasion defense: train the proxy and victims on the clean graph; freeze both.
+python main.py --dataset pokec_n_new --models GCN --n_times 5 --poison False --evasion True --saliency_defense
+```
+
+Use `--saliency_topk 200` to set the total logical-edge deletion budget,
+`--fairness_objective dp_eo` to combine soft-DP and soft-EO, and
+`--edge_grad_chunk_size 8192` to limit temporary sparse-gradient buffers.
+Add `--save_saliency` to save deletion histories under `output/`.
+
+The defense uses a separate sparse GCN proxy and removes whole logical edges; it does not assign continuous weights to the final graph. Proxy utility guards are not guarantees of victim-model accuracy. For target-specific evasion experiments, supply `--attacked_graph_path PATH` with `--poison False`; otherwise the existing UFA perturbation is evaluated on frozen victims.
+
+The supplied defense defaults to `--saliency_split test` (full-information transductive evaluation); such test metrics are not independent held-out results. Use `--saliency_split val --utility_split train --guard_split val` to avoid using test nodes for defense selection. This does not change the original UFA attack's information-access assumptions.
+
+
